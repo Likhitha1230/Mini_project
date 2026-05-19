@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Standalone Traffic Dashboard</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    :root{--bg:#0f172a;--panel:rgba(15,23,42,0.8);--muted:#94a3b8;--text:#e2e8f0;--accent:#38bdf8}
+    body{font-family:Arial,Helvetica,sans-serif;margin:0;background:linear-gradient(160deg,#020617 0%,#0f172a 55%,#111827 100%);color:var(--text);min-height:100vh;padding:28px}
+    .card{background:var(--panel);padding:16px;border-radius:12px;margin-bottom:16px;border:1px solid rgba(148,163,184,0.08)}
+    .row{display:flex;gap:12px;flex-wrap:wrap}
+    .col{flex:1 1 240px}
+    label{display:block;color:var(--muted);font-size:13px;margin-bottom:6px}
+    input,select{width:100%;padding:8px;border-radius:8px;border:1px solid rgba(148,163,184,0.12);background:rgba(15,23,42,0.6);color:var(--text)}
+    button{background:linear-gradient(135deg,var(--accent),#0ea5e9);border:none;color:#00111f;padding:10px 14px;border-radius:10px;cursor:pointer;font-weight:bold}
+    button:hover{opacity:0.9;transform:scale(1.02)}
+    .actions{display:flex;gap:8px;flex-wrap:wrap;align-items:end}
+    table{width:100%;border-collapse:collapse;font-size:13px}
+    th,td{padding:8px;text-align:left;border-bottom:1px solid rgba(148,163,184,0.06)}
+    .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-bottom:12px}
+    .stat{background:rgba(15,23,42,0.6);padding:12px;border-radius:8px}
+    .hidden{display:none}
+    .login-overlay{position:static;background:transparent;display:block;max-width:520px;margin:0 auto 20px;padding:0}
+    .login-box{width:100%;background:#071028;padding:20px;border-radius:12px;border:1px solid rgba(148,163,184,0.06)}
+    .muted{color:var(--muted)}
+    .chart-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px}
+    .chart-card{background:rgba(15,23,42,0.45);border:1px solid rgba(148,163,184,0.08);border-radius:14px;padding:14px}
+    .chart-shell{position:relative;height:240px}
+    .chart-shell canvas{width:100% !important;height:100% !important}
+    @media(max-width:760px){.row{flex-direction:column}}
+  </style>
+</head>
+<body>
+  <div id="login" class="login-overlay">
+    <div class="login-box">
+      <h2>Login</h2>
+      <p class="muted">Use demo credentials: <strong>admin</strong> / <strong>traffic123</strong></p>
+      <form id="loginForm">
+        <label>Username<input id="li_user" type="text" value="" autocomplete="username" /></label>
+        <label>Password<input id="li_pass" type="password" value="" autocomplete="current-password" /></label>
+        <div style="margin-top:12px"><button id="btnLogin" type="submit">Login</button></div>
+      </form>
+      <p id="loginMsg" class="muted"></p>
+    </div>
+  </div>
+
+  <main id="app" class="hidden">
+    <section class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <h1 style="margin:0">Traffic Dashboard (Standalone)</h1>
+        <div><button id="btnExport">Export CSV</button> <button id="btnClear">Clear All</button></div>
+      </div>
+      <p class="muted">Local-only dashboard — data saved to browser `localStorage`.</p>
+    </section>
+
+    <section class="card stats">
+      <div class="stat"><div class="muted">Total Records</div><strong id="s_count">0</strong></div>
+      <div class="stat"><div class="muted">Total Vehicles</div><strong id="s_total">0</strong></div>
+      <div class="stat"><div class="muted">Average Flow</div><strong id="s_avg">0</strong></div>
+      <div class="stat"><div class="muted">Peak Hour</div><strong id="s_peak">N/A</strong></div>
+      <div class="stat"><div class="muted">Avg Density</div><strong id="s_density">0%</strong></div>
+      <div class="stat"><div class="muted">Busiest Location</div><strong id="s_place">N/A</strong></div>
+    </section>
+
+    <section class="card">
+      <h3>Add Traffic Record</h3>
+      <form id="form">
+        <div class="row">
+          <div class="col"><label>Location<input name="location" required /></label></div>
+          <div class="col"><label>Date<input name="date" type="date" required /></label></div>
+          <div class="col"><label>Time<input name="time" type="time" required /></label></div>
+        </div>
+        <div class="row">
+          <div class="col"><label>Cars<input name="cars" type="number" min="0" value="0" required /></label></div>
+          <div class="col"><label>Bikes<input name="bikes" type="number" min="0" value="0" required /></label></div>
+          <div class="col"><label>Buses<input name="buses" type="number" min="0" value="0" required /></label></div>
+          <div class="col"><label>Trucks<input name="trucks" type="number" min="0" value="0" required /></label></div>
+        </div>
+        <div class="row">
+          <div class="col"><label>Density (0-100)<input name="density" type="number" min="0" max="100" step="0.1" value="50" required /></label></div>
+          <div class="col"><div class="actions"><button type="submit">Add Record</button> <button type="button" id="btnLoadSample">Load Sample</button></div></div>
+        </div>
+      </form>
+      <p id="formMsg" class="muted"></p>
+    </section>
+
+    <section class="card">
+      <h3>Records</h3>
+      <div style="overflow:auto;max-height:260px">
+        <table id="table"><thead><tr><th>ID</th><th>Location</th><th>Date</th><th>Time</th><th>Cars</th><th>Bikes</th><th>Buses</th><th>Trucks</th><th>Total</th><th>Density</th><th>Action</th></tr></thead><tbody></tbody></table>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="chart-grid">
+        <div class="chart-card"><h4>Hourly Flow (Line)</h4><div class="chart-shell"><canvas id="chartLine"></canvas></div></div>
+        <div class="chart-card"><h4>Daily Comparison (Bar)</h4><div class="chart-shell"><canvas id="chartBar"></canvas></div></div>
+        <div class="chart-card"><h4>Vehicle Distribution (Pie)</h4><div class="chart-shell"><canvas id="chartPie"></canvas></div></div>
+        <div class="chart-card"><h4>Density Histogram</h4><div class="chart-shell"><canvas id="chartHist"></canvas></div></div>
+      </div>
+    </section>
+
+    <section class="card">
+      <h3>Analysis Summary</h3>
+      <ul id="summary" class="muted"></ul>
+    </section>
+
+  </main>
+
+  <script>
+    // Single-file dashboard using localStorage
+    const STORAGE_KEY = 'traffic_records_v1';
+    const demoUser = {user:'admin', pass:'traffic123'};
+
+    function loadRecords(){
+      try{const t = JSON.parse(localStorage.getItem(STORAGE_KEY)||'[]'); return t}catch(e){return []}
+    }
+    function saveRecords(arr){localStorage.setItem(STORAGE_KEY, JSON.stringify(arr))}
+
+    // Utilities
+    function uid(){return Date.now()+Math.floor(Math.random()*1000)}
+    function totalsFor(r){return r.cars + r.bikes + r.buses + r.trucks}
+
+    // Elements
+    const loginOverlay = document.getElementById('login');
+    const app = document.getElementById('app');
+    const loginForm = document.getElementById('loginForm');
+    const btnLogin = document.getElementById('btnLogin');
+    const li_user = document.getElementById('li_user');
+    const li_pass = document.getElementById('li_pass');
+    const loginMsg = document.getElementById('loginMsg');
+
+    const form = document.getElementById('form');
+    const formMsg = document.getElementById('formMsg');
+    const tableBody = document.querySelector('#table tbody');
+    const summaryList = document.getElementById('summary');
+
+    const s_count = document.getElementById('s_count');
+    const s_total = document.getElementById('s_total');
+    const s_avg = document.getElementById('s_avg');
+    const s_peak = document.getElementById('s_peak');
+    const s_density = document.getElementById('s_density');
+    const s_place = document.getElementById('s_place');
+
+    const btnExport = document.getElementById('btnExport');
+    const btnClear = document.getElementById('btnClear');
+    const btnLoadSample = document.getElementById('btnLoadSample');
+
+    // Charts
+    let chartLine, chartBar, chartPie, chartHist;
+
+    function authenticate(){
+      const u = li_user.value.trim(); const p = li_pass.value;
+      if(u===demoUser.user && p===demoUser.pass){ loginOverlay.classList.add('hidden'); app.classList.remove('hidden'); renderAll(); }
+      else { loginMsg.textContent = 'Invalid credentials' }
+    }
+    loginForm.addEventListener('submit', e=>{ e.preventDefault(); authenticate(); });
+
+    // Form submit
+    form.addEventListener('submit', e=>{
+      e.preventDefault(); const f = Object.fromEntries(new FormData(form));
+      const rec = { id: uid(), location:f.location, date:f.date, time:f.time, cars:parseInt(f.cars)||0, bikes:parseInt(f.bikes)||0, buses:parseInt(f.buses)||0, trucks:parseInt(f.trucks)||0, density:parseFloat(f.density)||0 };
+      const arr = loadRecords(); arr.unshift(rec); saveRecords(arr); form.reset(); formMsg.textContent='Record added'; renderAll(); setTimeout(()=>formMsg.textContent='',1200);
+    })
+
+    // Delete
+    function deleteRecord(id){ if(!confirm('Delete record?'))return; let arr=loadRecords(); arr=arr.filter(r=>r.id!==id); saveRecords(arr); renderAll(); }
+    window.deleteRecord = deleteRecord;
+
+    // Load sample data
+    function loadSampleData(){
+      if(confirm('Load 6 sample records? (existing data will be kept)')){
+        const sampleRecords = [
+          {id:uid(), location:'Downtown Main St', date:'2026-05-19', time:'06:00', cars:35, bikes:18, buses:5, trucks:3, density:45.2},
+          {id:uid(), location:'Downtown Main St', date:'2026-05-19', time:'09:00', cars:78, bikes:42, buses:12, trucks:8, density:82.5},
+          {id:uid(), location:'Downtown Main St', date:'2026-05-19', time:'14:00', cars:65, bikes:35, buses:8, trucks:6, density:68.3},
+          {id:uid(), location:'Highway Route 5', date:'2026-05-19', time:'09:30', cars:120, bikes:28, buses:8, trucks:15, density:85.0},
+          {id:uid(), location:'Highway Route 5', date:'2026-05-19', time:'17:30', cars:135, bikes:32, buses:10, trucks:18, density:92.1},
+          {id:uid(), location:'Airport Road', date:'2026-05-19', time:'12:00', cars:90, bikes:25, buses:6, trucks:10, density:71.5}
+        ];
+        let arr = loadRecords(); arr = arr.concat(sampleRecords); saveRecords(arr); formMsg.textContent='6 sample records loaded!'; renderAll(); setTimeout(()=>formMsg.textContent='',2000);
+      }
+    }
+    btnLoadSample.addEventListener('click', e=>{ e.preventDefault(); loadSampleData() })
+
+    // Export CSV
+    btnExport.addEventListener('click', ()=>{
+      const arr = loadRecords(); if(arr.length===0){ alert('No records'); return }
+      const header=['id','location','date','time','cars','bikes','buses','trucks','density'];
+      const csv = [header.join(',')].concat(arr.map(r=>header.map(h=>('"'+(r[h]??'')+'"')).join(','))).join('\n');
+      const blob = new Blob([csv],{type:'text/csv'}); const url=URL.createObjectURL(blob); const a=document.createElement('a'); a.href=url; a.download='traffic_records.csv'; a.click(); URL.revokeObjectURL(url);
+    })
+
+    // Clear all
+    btnClear.addEventListener('click', ()=>{ if(confirm('Clear all records?')){ localStorage.removeItem(STORAGE_KEY); renderAll(); } })
+
+    // Analytics & render
+    function calculateAnalytics(arr){
+      if(arr.length===0) return {total_records:0,total_vehicles:0,average_flow:0,peak_hour:'N/A',peak_hour_value:0,low_hour:'N/A',low_hour_value:0,busiest_day:'N/A',busiest_day_value:0,busiest_location:'N/A',busiest_location_value:0,average_density:0,hourly_labels:[],hourly_values:[],daily_labels:[],daily_values:[],vehicle_types:['Cars','Bikes','Buses','Trucks'],vehicle_values:[0,0,0,0],location_labels:[],location_values:[],density_values:[]}
+      const hourly={},daily={},location={},types={cars:0,bikes:0,buses:0,trucks:0}; let dens=[]; let totalV=0;
+      arr.forEach(r=>{ const h = r.time.slice(0,2)+':00'; const tv = totalsFor(r); hourly[h]=(hourly[h]||0)+tv; daily[r.date]=(daily[r.date]||0)+tv; location[r.location]=(location[r.location]||0)+tv; types.cars+=r.cars; types.bikes+=r.bikes; types.buses+=r.buses; types.trucks+=r.trucks; dens.push(r.density); totalV+=tv });
+      const hourlyItems = Object.keys(hourly).sort().map(k=>[k,hourly[k]]); const dailyItems = Object.keys(daily).sort().map(k=>[k,daily[k]]); const locationItems = Object.entries(location).sort((a,b)=>b[1]-a[1]);
+      const peak = hourlyItems.reduce((a,b)=> b[1]>a[1]?b:a,[ 'N/A',0]); const low = hourlyItems.reduce((a,b)=> b[1]<a[1]?b:a,[ 'N/A',0]); const busy = dailyItems.reduce((a,b)=> b[1]>a[1]?b:a,['N/A',0]);
+      return { total_records:arr.length, total_vehicles:totalV, average_flow:Math.round((totalV/arr.length)*100)/100, peak_hour:peak[0], peak_hour_value:peak[1], low_hour:low[0], low_hour_value:low[1], busiest_day:busy[0], busiest_day_value:busy[1], busiest_location:locationItems[0]?locationItems[0][0]:'N/A', busiest_location_value:locationItems[0]?locationItems[0][1]:0, average_density: Math.round((dens.reduce((a,b)=>a+b,0)/dens.length)*10)/10, hourly_labels: hourlyItems.map(i=>i[0]), hourly_values: hourlyItems.map(i=>i[1]), daily_labels: dailyItems.map(i=>i[0]), daily_values: dailyItems.map(i=>i[1]), location_labels: locationItems.map(i=>i[0]), location_values: locationItems.map(i=>i[1]), vehicle_types:['Cars','Bikes','Buses','Trucks'], vehicle_values:[types.cars,types.bikes,types.buses,types.trucks], density_values: dens }
+    }
+
+    function renderTable(arr){ tableBody.innerHTML = arr.length? arr.map(r=>`<tr><td>${r.id}</td><td>${r.location}</td><td>${r.date}</td><td>${r.time}</td><td>${r.cars}</td><td>${r.bikes}</td><td>${r.buses}</td><td>${r.trucks}</td><td>${totalsFor(r)}</td><td>${r.density}%</td><td><button onclick="deleteRecord(${r.id})">Delete</button></td></tr>`).join('') : '<tr><td colspan="11" style="text-align:center;padding:18px">No traffic records found. Add data to get started.</td></tr>'; }
+
+    function renderSummary(analytics){ s_count.textContent=analytics.total_records; s_total.textContent=analytics.total_vehicles; s_avg.textContent=analytics.average_flow; s_peak.textContent=analytics.peak_hour; s_density.textContent=analytics.average_density + '%'; s_place.textContent=analytics.busiest_location; summaryList.innerHTML = [`Peak traffic at <strong>${analytics.peak_hour}</strong> with <strong>${analytics.peak_hour_value}</strong> vehicles.`,`Low traffic at <strong>${analytics.low_hour}</strong> with <strong>${analytics.low_hour_value}</strong> vehicles.`,`Busiest day: <strong>${analytics.busiest_day}</strong> (${analytics.busiest_day_value}).`,`Most congested location: <strong>${analytics.busiest_location}</strong> (${analytics.busiest_location_value}).`,`Average density: <strong>${analytics.average_density}%</strong>.`].map(s=>`<li>${s}</li>`).join(''); }
+
+    // Chart helpers
+    function ensureCharts(){ if(!chartLine) chartLine = new Chart(document.getElementById('chartLine'),{type:'line',data:{labels:[],datasets:[{label:'Vehicles/hour',data:[],borderColor:'#38bdf8',backgroundColor:'rgba(56,189,248,0.12)',fill:true,borderWidth:3,pointRadius:3,tension:0.35}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}}}}); if(!chartBar) chartBar = new Chart(document.getElementById('chartBar'),{type:'bar',data:{labels:[],datasets:[{label:'Daily vehicles',data:[],backgroundColor:'#22c55e',borderRadius:8}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}}}}); if(!chartPie) chartPie = new Chart(document.getElementById('chartPie'),{type:'pie',data:{labels:[],datasets:[{data:[],backgroundColor:['#38bdf8','#22c55e','#f59e0b','#f97316']}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'bottom'}}}}); if(!chartHist) chartHist = new Chart(document.getElementById('chartHist'),{type:'bar',data:{labels:[],datasets:[{label:'Density bins',data:[],backgroundColor:'#a78bfa',borderRadius:8}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}}}}); }
+
+    function renderCharts(analytics){ ensureCharts(); // line
+      chartLine.data.labels = analytics.hourly_labels; chartLine.data.datasets[0].data = analytics.hourly_values; chartLine.update();
+      chartBar.data.labels = analytics.daily_labels; chartBar.data.datasets[0].data = analytics.daily_values; chartBar.update();
+      chartPie.data.labels = analytics.vehicle_types; chartPie.data.datasets[0].data = analytics.vehicle_values; chartPie.update();
+      // histogram: compute bins from density values
+      const bins = 8; const vals = analytics.density_values||[]; const hist = new Array(bins).fill(0); if(vals.length){ const min=0, max=100, width=(max-min)/bins; vals.forEach(v=>{ let i=Math.floor((v-min)/width); if(i<0)i=0; if(i>=bins)i=bins-1; hist[i]++ }); chartHist.data.labels = Array.from({length:bins},(x,i)=>`${Math.round(i*(100/bins))}-${Math.round((i+1)*(100/bins))}%`); chartHist.data.datasets[0].data = hist; chartHist.update(); } else { chartHist.data.labels=[]; chartHist.data.datasets[0].data=[]; chartHist.update() }
+    }
+
+    function renderAll(){ const arr = loadRecords(); renderTable(arr); const analytics = calculateAnalytics(arr); renderSummary(analytics); renderCharts(analytics); }
+
+    // Auto-run: if records exist, skip login for convenience
+    if(loadRecords().length){ loginOverlay.classList.add('hidden'); app.classList.remove('hidden'); setTimeout(renderAll,200) }
+
+  </script>
+</body>
+</html>

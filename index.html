@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Traffic Analysis Dashboard</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+  <link rel="stylesheet" href="styles.css" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+  <main class="app-shell">
+    <!-- Hero Section -->
+    <section class="hero">
+      <div>
+        <p class="eyebrow">Data Analysis Project</p>
+        <h1>Traffic Analysis Dashboard</h1>
+        <p class="subtitle">Analyze traffic patterns, identify peak hours, and monitor vehicle density with real-time data visualization and comprehensive reporting.</p>
+      </div>
+    </section>
+
+    <!-- Login Panel -->
+    <section class="panel login-panel" id="loginPanel">
+      <h2>Login to Dashboard</h2>
+      <p>Enter your credentials to access the traffic analysis system.</p>
+      <div class="form-grid">
+        <label>
+          Login ID
+          <input type="text" id="username" placeholder="admin" />
+        </label>
+        <label>
+          Password
+          <input type="password" id="password" placeholder="traffic123" />
+        </label>
+      </div>
+      <button id="loginBtn" class="btn-primary">Login</button>
+      <p class="message" id="loginMessage"></p>
+    </section>
+
+    <!-- Dashboard (Hidden until login) -->
+    <section class="dashboard hidden" id="dashboard">
+      <!-- Logout Button -->
+      <div class="dashboard-header">
+        <h2>Dashboard</h2>
+        <div class="header-actions">
+          <button id="btnExport" class="btn-secondary" type="button">Export CSV</button>
+          <button id="btnClear" class="btn-secondary" type="button">Clear All</button>
+          <button id="logoutBtn" class="btn-secondary" type="button">Logout</button>
+        </div>
+      </div>
+
+      <!-- Stats Grid -->
+      <div class="stats-grid" id="statsGrid"></div>
+
+      <!-- Input Form Panel -->
+      <section class="panel input-panel">
+        <div class="section-header">
+          <h2>Add Traffic Data</h2>
+          <p>Enter traffic information to record vehicle movement and density metrics</p>
+        </div>
+        <form id="dataForm" class="data-form">
+          <div class="form-row">
+            <label>
+              Location *
+              <input type="text" name="location" placeholder="e.g., Highway 101, Downtown" required />
+            </label>
+            <label>
+              Date *
+              <input type="date" name="date" required />
+            </label>
+            <label>
+              Time *
+              <input type="time" name="time" required />
+            </label>
+          </div>
+
+          <div class="form-row">
+            <label>
+              Cars *
+              <input type="number" name="cars" min="0" placeholder="0" required />
+            </label>
+            <label>
+              Bikes *
+              <input type="number" name="bikes" min="0" placeholder="0" required />
+            </label>
+            <label>
+              Buses *
+              <input type="number" name="buses" min="0" placeholder="0" required />
+            </label>
+            <label>
+              Trucks *
+              <input type="number" name="trucks" min="0" placeholder="0" required />
+            </label>
+          </div>
+
+          <div class="form-row">
+            <label>
+              Density (0-100) *
+              <input type="number" name="density" min="0" max="100" step="0.1" placeholder="50" required />
+            </label>
+          </div>
+
+          <div class="form-actions">
+            <button type="submit" class="btn-primary">Add Record</button>
+            <button type="button" id="loadSampleBtn" class="btn-secondary">Load Sample Data</button>
+          </div>
+          <p class="message" id="formMessage"></p>
+        </form>
+      </section>
+
+      <!-- Data Table Panel -->
+      <section class="panel table-panel">
+        <div class="section-header">
+          <h2>Traffic Records</h2>
+          <p>View and manage all recorded traffic data</p>
+        </div>
+        <div class="table-wrapper">
+          <table id="dataTable" class="data-table">
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Location</th>
+                <th>Date</th>
+                <th>Time</th>
+                <th>Cars</th>
+                <th>Bikes</th>
+                <th>Buses</th>
+                <th>Trucks</th>
+                <th>Total Vehicles</th>
+                <th>Density</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody id="tableBody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- Charts Section -->
+      <section class="panel chart-panel">
+        <div class="section-header">
+          <h2>Hourly Traffic Flow (Line Chart)</h2>
+          <p>Traffic pattern showing peak hours and low traffic periods</p>
+        </div>
+        <canvas id="lineChart" height="220"></canvas>
+      </section>
+
+      <section class="panel chart-panel">
+        <div class="section-header">
+          <h2>Daily Traffic Comparison (Bar Chart)</h2>
+          <p>Vehicle count distribution across different days</p>
+        </div>
+        <canvas id="barChart" height="220"></canvas>
+      </section>
+
+      <section class="panel chart-panel">
+        <div class="section-header">
+          <h2>Vehicle Type Distribution (Pie Chart)</h2>
+          <p>Breakdown of traffic by vehicle type</p>
+        </div>
+        <canvas id="pieChart" height="220"></canvas>
+      </section>
+
+      <section class="panel chart-panel">
+        <div class="section-header">
+          <h2>Traffic Density Distribution (Histogram)</h2>
+          <p>Density levels across recorded locations</p>
+        </div>
+        <canvas id="histogramChart" height="220"></canvas>
+      </section>
+
+      <!-- Analysis Summary -->
+      <section class="panel summary-panel">
+        <div class="section-header">
+          <h2>Analysis Summary</h2>
+          <p>Key insights and findings from traffic data</p>
+        </div>
+        <ul class="result-list" id="resultList"></ul>
+      </section>
+    </section>
+  </main>
+
+  <script src="script.js"></script>
+</body>
+</html>
